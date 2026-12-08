@@ -10,5 +10,11 @@
   <body>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
+    <script>
+      // Vite replaces the source entry when it builds the site.
+      if (location.protocol === 'file:' && document.querySelector('script[src="/src/main.ts"]')) {
+        location.replace('./dist/food-map.html')
+      }
+    </script>
   </body>
 </html>
