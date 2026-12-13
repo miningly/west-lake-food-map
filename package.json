@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@lucide/vue": "^1.90.0",
     "maplibre-gl": "6.21.0",
     "opening_hours": "3.16.0",
     "vue": "^3.5.46"

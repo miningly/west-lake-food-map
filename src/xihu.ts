@@ -68,6 +68,7 @@ function diningCategory(place: Snapshot['restaurants'][number]): Category {
 }
 
 const cuisineNames: Record<string, string> = {
+  local: '本地菜', breakfast: '早餐', soup: '汤品', sushi: '寿司', mexican: '墨西哥菜', sandwich: '三明治', vietnamese: '越南菜',
   chinese: '中餐', zhejiang: '浙菜', hangzhou: '杭帮菜', regional: '地方菜', noodle: '面食', noodles: '面食',
   japanese: '日料', korean: '韩餐', thai: '泰餐', indian: '印度菜', italian: '意大利菜', asian: '亚洲菜',
   burger: '汉堡', pizza: '披萨', barbecue: '烧烤', hot_pot: '火锅', hotpot: '火锅', seafood: '海鲜',
@@ -80,9 +81,38 @@ export function cuisineLabel(place: Restaurant) {
     .filter(Boolean).join('、') || { restaurant: '餐厅', fast_food: '快餐', food_court: '美食广场' }[place.amenity]
 }
 
+// Browsing tags and editorial artwork are independent of the source's cuisine field.
+export const types = ['全部', '杭帮菜', '面食', '小吃', '快餐', '日韩料理'] as const
+export function foodType(place: Restaurant) {
+  const text = place.name + cuisineLabel(place)
+  if (/楼外楼|外婆家|绿茶餐厅|知味观|紫薇厅|桂语山房|杭州人家|杭州味道|东坡阁|杭帮菜/.test(text)) return '杭帮菜'
+  if (/小吃|生煎|包子|烧饼|水饺|饺子|云吞|粥铺/.test(text)) return '小吃'
+  if (/面馆|面館|拉面|拉麵|面食|意面|碗面|面老爹/.test(text)) return '面食'
+  if (/刺身|寿司|日料|韩餐/.test(text)) return '日韩料理'
+  if (place.amenity === 'fast_food' || /汉堡|必胜客|达美乐|肯德基|麦当劳/.test(text)) return '快餐'
+  return ''
+}
+export function illustration(place: Restaurant) {
+  const type = foodType(place)
+  if (/楼外楼|渔家|渔江|巡鮮/.test(place.name)) return 'fish'
+  if (type === '小吃' || place.name === '知味观') return 'bao'
+  if (type === '面食') return 'noodles'
+  if (/茶室|奶吧|茶树/.test(place.name)) return 'tea'
+  if (type === '快餐') return 'burger'
+  if (type === '日韩料理') return 'sushi'
+  if (/外婆家|东坡|骨头/.test(place.name)) return 'pork'
+  return 'stew'
+}
+
 export function restaurantAddress(place: Restaurant) {
   if (place.street) return [place.street, place.number].filter(Boolean).join(' ')
   return place.nearStreet ? `${place.nearStreet}附近` : ''
+}
+
+export function restaurantHours(hours?: string) {
+  if (!hours) return '暂无营业时间资料'
+  const daily = /^Mo-Su (\d\d:\d\d)-(\d\d:\d\d)$/.exec(hours)
+  return daily ? `每日 ${daily[1]}–${daily[2]}` : hours
 }
 
 let snapshot: Promise<XihuData> | undefined
@@ -123,13 +153,13 @@ export function daylightStyle(data: XihuData): StyleSpecification {
       xihu: { type: 'geojson', data: data.basemap, maxzoom: 16, tolerance: 0.4 },
     },
     layers: [
-      { id: 'land', type: 'background', paint: { 'background-color': '#f1ede2' } },
+      { id: 'land', type: 'background', paint: { 'background-color': '#f4f0e5' } },
       { id: 'park', type: 'fill', source: 'xihu', filter: ['all', polygon, kind('green')],
-        paint: { 'fill-color': '#d6e2c5', 'fill-opacity': 0.82 } },
+        paint: { 'fill-color': '#cfe3bc', 'fill-opacity': 0.82 } },
       { id: 'water', type: 'fill', source: 'xihu', filter: ['all', polygon, kind('water')],
-        paint: { 'fill-color': '#a2ced0', 'fill-outline-color': '#92c0c2' } },
+        paint: { 'fill-color': '#a3d7dc', 'fill-outline-color': '#90c9cf' } },
       { id: 'waterways', type: 'line', source: 'xihu', filter: kind('waterline'),
-        paint: { 'line-color': '#9bc7cb', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 17, 2.4] } },
+        paint: { 'line-color': '#a4d0d5', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 17, 2.4] } },
       { id: 'buildings', type: 'fill', source: 'xihu', minzoom: 13, filter: kind('building'),
         paint: { 'fill-color': '#ded6c8', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0.2, 15, 0.88] } },
       { id: 'paths', type: 'line', source: 'xihu', minzoom: 13.5, filter: kind('path'),
@@ -139,23 +169,23 @@ export function daylightStyle(data: XihuData): StyleSpecification {
         paint: { 'line-color': '#fffdf7', 'line-width': ['interpolate', ['exponential', 1.4], ['zoom'], 11, 0.5, 15, 3.2, 18, 7] } },
       { id: 'roads-casing', type: 'line', source: 'xihu', filter: ['in', ['get', 'kind'], ['literal', ['major', 'main']]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#d8c3a1', 'line-width': ['interpolate', ['exponential', 1.4], ['zoom'], 9, 0.8, 13, 3.5, 17, 10] } },
+        paint: { 'line-color': '#e1d6bc', 'line-width': ['interpolate', ['exponential', 1.4], ['zoom'], 9, 0.8, 13, 3.5, 17, 10] } },
       { id: 'main-roads', type: 'line', source: 'xihu', filter: ['in', ['get', 'kind'], ['literal', ['major', 'main']]],
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': ['match', ['get', 'kind'], 'major', '#ffdf9d', '#fff4dc'],
+        paint: { 'line-color': ['match', ['get', 'kind'], 'major', '#ffe1ac', '#fffdf6'],
           'line-width': ['interpolate', ['exponential', 1.4], ['zoom'], 9, 0.5, 13, 2.5, 17, 8.5] } },
       { id: 'district-outline', type: 'line', source: 'xihu', filter: kind('boundary'),
-        paint: { 'line-color': '#967a69', 'line-width': 1.5, 'line-dasharray': [4, 3], 'line-opacity': 0.76 } },
+        paint: { 'line-color': '#a39373', 'line-width': 1.5, 'line-dasharray': [4, 3], 'line-opacity': 0.46 } },
       { id: 'place-labels', type: 'symbol', source: 'xihu', minzoom: 10,
-        filter: ['all', ['==', ['geometry-type'], 'Point'], named, ['!=', ['get', 'kind'], 'landmark']],
+        filter: ['all', ['==', ['geometry-type'], 'Point'], named, ['!=', ['get', 'name'], '西湖'], ['==', ['index-of', '社区', ['get', 'name']], -1], ['!=', ['get', 'kind'], 'landmark']],
         layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-max-width': 9,
-          'text-size': ['match', ['get', 'kind'], 'water', 16, 'green', 13, 12], 'text-padding': 12 },
+          'text-size': ['match', ['get', 'kind'], 'water', 16, 'green', 13, 12], 'text-padding': 22 },
         paint: { 'text-color': ['match', ['get', 'kind'], 'water', '#3c777f', 'green', '#517446', '#665f55'],
           'text-halo-color': '#f6f2e6', 'text-halo-width': 1.5 } },
-      { id: 'road-labels', type: 'symbol', source: 'xihu', minzoom: 12.2,
+      { id: 'road-labels', type: 'symbol', source: 'xihu', minzoom: 13.45,
         filter: ['all', line, named, ['in', ['get', 'kind'], ['literal', ['major', 'main', 'local', 'path']]]],
-        layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 11, 'symbol-placement': 'line', 'symbol-spacing': 270 },
-        paint: { 'text-color': '#756654', 'text-halo-color': '#fffaf0', 'text-halo-width': 1.3 } },
+        layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 11.5, 'symbol-placement': 'line', 'symbol-spacing': 395 },
+        paint: { 'text-color': '#888274', 'text-halo-color': '#fffaf0', 'text-halo-width': 1.3 } },
       { id: 'landmark-labels', type: 'symbol', source: 'xihu', minzoom: 12.5, filter: kind('landmark'),
         layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 12, 'text-padding': 8 },
         paint: { 'text-color': '#59704b', 'text-halo-color': '#f6f2e6', 'text-halo-width': 1.3 } },
