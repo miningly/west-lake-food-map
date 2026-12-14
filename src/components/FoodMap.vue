@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { Map as MapLibre, Marker, ScaleControl, setWorkerCount, setWorkerUrl, type GeoJSONSource, type LngLat, type MapGeoJSONFeature } from 'maplibre-gl'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { Map as MapLibre, Marker, ScaleControl, setWorkerCount, setWorkerUrl, type GeoJSONSource, LngLat, type MapGeoJSONFeature } from 'maplibre-gl'
 import type { FeatureCollection, Point } from 'geojson'
 import workerCode from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Plus, Minus, Scan, Waves, Layers, Crosshair } from '@lucide/vue'
+import { Plus, Minus, Scan, Waves, Layers, Crosshair, LocateFixed } from '@lucide/vue'
+import { pinFace, petal } from '../mapPin'
 import { reduceMotion } from '../motion'
 import { type GeoPoint } from '../entries'
 import { daylightStyle, type Restaurant, type XihuData } from '../xihu'
@@ -23,6 +24,8 @@ const emit = defineEmits<{
   browse: []
   pick: [point: GeoPoint]
   cancel: []
+  locate: [point: GeoPoint]
+  notice: [message: string]
 }>()
 
 const stage = ref<HTMLElement>()
@@ -34,78 +37,74 @@ let ready = false
 let frame = 0
 let workerUrl: string | undefined
 let browseView: { center: LngLat; zoom: number } | undefined
-let selectionMarker: Marker | undefined
+let locationMarker: Marker | undefined
+const locating = ref(false)
+const legend = ref<HTMLDetailsElement>()
 let hoverMarker: Marker | undefined
 const sourceId = 'restaurants'
 const markerLayerId = 'restaurant-hit-targets'
-const markers = new Map<string, { marker: Marker; button: HTMLButtonElement; feature: MapGeoJSONFeature }>()
+type Pin = { marker: Marker; button: HTMLButtonElement; cluster?: MapGeoJSONFeature; restoring?: number }
+const markers = new Map<string, Pin>()
+const visibleIds = computed(() => new Set(props.places.map(p => p.id)))
 const allPlaces = new Map(props.data.restaurants.map(place => [place.id, place]))
-const scenic: Marker[] = []
 let intro = props.intro
-const gliding = ref(false)
-const paused = ref(false)
 const rollEffects: Animation[] = []
 const area = ref<'lake' | 'district' | ''>('lake')
-const landmarks = [
-  ['lake', '西湖', 120.145, 30.246],
-  ['boat', '', 120.1457, 30.2402],
-  ['tower', '雷峰塔', 120.1433, 30.2315],
-  ['bridge', '断桥', 120.1488, 30.2586],
-  ['pavilion', '曲院风荷', 120.126, 30.2486],
-] as const
 
-function addLandmarks() {
+function addLakeLabel() {
   if (!map) return
-  for (const [kind, label, lng, lat] of landmarks) {
-    const el = document.createElement('div')
-    el.className = 'scenic ' + kind
-    el.setAttribute('aria-hidden', 'true')
-    if (kind === 'boat') {
-      const cruise = document.createElement('div')
-      cruise.className = 'cruise'
-      cruise.append(document.createElement('i'))
-      el.append(cruise)
-    } else if (kind === 'lake') {
-      const birds = document.createElement('div')
-      birds.className = 'swallows'
-      for (let i = 0; i < 3; i++) birds.append(document.createElement('b'))
-      el.append(birds)
-    } else el.append(document.createElement('i'))
-    if (label) {
-      const name = document.createElement('span')
-      name.textContent = label
-      el.append(name)
-    }
-    scenic.push(new Marker({ element: el }).setLngLat([lng, lat]).addTo(map))
-  }
-  const update = () => {
-    const zoom = map!.getZoom()
-    const narrow = map!.getCanvas().clientWidth < 540
-    scenic.forEach(marker => {
-      const el = marker.getElement()
-      const title = el.classList.contains('lake')
-      el.hidden = zoom < (title ? 10.8 : narrow ? 11.65 : 12.05) || zoom > (title ? 15 : 15.5)
-      el.classList.toggle('small', zoom < 12.7)
-      if (el.classList.contains('boat')) {
-        // Keep the bow between 120.1436° and 120.1478° across zoom levels.
-        const reach = Math.min(72, 512 * 2 ** zoom * .0021 / 360)
-        el.style.setProperty('--reach', reach + 'px')
-      }
-    })
-  }
-  map.on('movestart', () => { gliding.value = true })
-  map.on('moveend', () => { gliding.value = false })
-  map.on('resize', update)
+  const label = document.createElement('div')
+  label.className = 'lake-label'
+  label.textContent = '西 湖'
+  const update = () => { label.hidden = !map || map.getZoom() < 11 || map.getZoom() > 15.5 }
+  new Marker({ element: label }).setLngLat([120.143, 30.246]).addTo(map)
   map.on('zoom', update)
   update()
 }
 
-const lakeBounds: [[number, number], [number, number]] = [[120.112, 30.223], [120.165, 30.274]]
+function locate() {
+  if (locating.value) return
+  const fail = () => {
+    locating.value = false
+    emit('notice', '未能获取定位，可继续按街道找店')
+  }
+  if (!navigator.geolocation) return fail()
+  locating.value = true
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    locating.value = false
+    if (!map) return
+    const point = new LngLat(coords.longitude, coords.latitude)
+    emit('locate', { lng: point.lng, lat: point.lat })
+    if (!map.getMaxBounds()?.contains(point)) {
+      emit('notice', '当前位置超出地图范围，仅显示直线距离')
+      return
+    }
+    if (!locationMarker) {
+      const el = document.createElement('div')
+      el.className = 'my-location'
+      el.setAttribute('aria-label', '我的位置')
+      locationMarker = new Marker({ element: el }).setLngLat(point).addTo(map)
+    }
+    locationMarker.setLngLat(point)
+    if (!props.selectedId && !props.picking) {
+      area.value = ''
+      map.easeTo({ center: point, zoom: Math.max(14, map.getZoom()), offset: cameraOffset(), duration: 440 })
+    }
+  }, fail, { timeout: 9000, maximumAge: 60000 })
+}
+
+function lakeBounds(): [[number, number], [number, number]] {
+  const width = stage.value?.clientWidth || 1000
+  // Start at the north shore where several individual restaurants flank the lake.
+  return width <= 760
+    ? [[120.1215, 30.242], [120.1455, 30.268]]
+    : [[120.112, 30.235], [120.159, 30.268]]
+}
 
 function placeGeoJson(): FeatureCollection<Point> {
   return {
     type: 'FeatureCollection',
-    features: props.places.map(place => ({
+    features: props.places.filter(p => p.id !== props.selectedId).map(place => ({
       type: 'Feature',
       properties: { restaurantId: place.id },
       geometry: { type: 'Point', coordinates: [place.position.lng, place.position.lat] },
@@ -122,76 +121,83 @@ function showCluster(feature: MapGeoJSONFeature) {
   emit('browse')
   area.value = ''
   void source.getClusterExpansionZoom(Number(feature.properties.cluster_id)).then(zoom => {
-    if (instance === map) instance.easeTo({ center, zoom, offset: cameraOffset(), duration: 620 })
+    if (instance === map && !props.selectedId) instance.easeTo({ center, zoom, offset: cameraOffset(), duration: 440 })
   }).catch(() => {
-    if (instance === map) instance.easeTo({ center, zoom: Math.min(instance.getZoom() + 2, instance.getMaxZoom()), offset: cameraOffset(), duration: 450 })
+    if (instance === map && !props.selectedId) instance.easeTo({ center, zoom: Math.min(instance.getZoom() + 2, instance.getMaxZoom()), offset: cameraOffset(), duration: 450 })
   })
 }
 
-function activate(feature: MapGeoJSONFeature) {
-  if (feature.properties.cluster) {
-    showCluster(feature)
-    return
+function createPin(key: string, position: [number, number], place?: Restaurant) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'osm-marker ' + (place ? 'osm-restaurant' : 'osm-cluster')
+  if (place) {
+    button.setAttribute('aria-label', place.name)
+    button.setAttribute('aria-pressed', 'false')
+    const label = document.createElement('span')
+    label.className = 'pin-label'
+    label.textContent = place.name
+    label.setAttribute('aria-hidden', 'true')
+    button.append(pinFace(place), label)
+  } else button.append(document.createElement('span'))
+  if (props.previewPlace) {
+    button.disabled = true
+    button.tabIndex = -1
   }
-  const place = allPlaces.get(feature.properties.restaurantId)
-  if (!place || !props.places.includes(place)) return
-  emit('open', place)
+  const item: Pin = {
+    marker: new Marker({ element: button, anchor: place ? 'bottom' : 'center' }).setLngLat(position).addTo(map!),
+    button,
+  }
+  button.addEventListener('click', event => {
+    event.stopPropagation()
+    if (legend.value) legend.value.open = false
+    if (place && visibleIds.value.has(place.id)) emit('open', place)
+    else if (item.cluster) showCluster(item.cluster)
+  })
+  if (intro && !reduceMotion.matches && key !== props.selectedId) {
+    button.firstElementChild!.animate([{ scale: .72, opacity: 0 }, { scale: 1, opacity: 1 }],
+      { duration: 240, delay: (markers.size % 6) * 22, easing: 'ease-out', fill: 'backwards' })
+  }
+  markers.set(key, item)
+  return item
+}
+
+function ensurePlace(place: Restaurant) {
+  const { lng, lat } = place.position
+  return markers.get(place.id) ?? createPin(place.id, [lng, lat], place)
 }
 
 function syncMarkers() {
-  if (!map || !ready) return
+  if (!map || !ready || props.previewPlace) return
   const current = new Set<string>()
-  const restaurantIds = new Set(props.places.map(place => place.id))
+  if (props.selectedId) current.add(props.selectedId)
   for (const feature of map.queryRenderedFeatures({ layers: [markerLayerId] })) {
     if (feature.geometry.type !== 'Point') continue
     const cluster = Boolean(feature.properties.cluster)
-    const restaurantId = feature.properties.restaurantId as string | undefined
-    if (!cluster && (!restaurantId || restaurantId === props.selectedId || !restaurantIds.has(restaurantId))) continue
-    const key = cluster ? `cluster-${feature.properties.cluster_id}` : restaurantId!
-    if (current.has(key)) continue
+    const key = cluster ? `cluster-${feature.properties.cluster_id}` : feature.properties.restaurantId as string
+    if (current.has(key) || (!cluster && !visibleIds.value.has(key))) continue
     current.add(key)
-    const position = feature.geometry.coordinates as [number, number]
-    let item = markers.get(key)
-    if (!item) {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = cluster ? 'osm-marker osm-cluster' : 'osm-marker osm-restaurant'
-      const mark = document.createElement('span')
-      mark.setAttribute('aria-hidden', 'true')
-      button.append(mark)
-      if (intro && !reduceMotion.matches) {
-        mark.animate([
-          { scale: .45, opacity: 0, translate: '0 -12px' },
-          { scale: 1.12, opacity: 1, translate: '0 2px', offset: .7 },
-          { scale: 1, translate: '0 0' },
-        ], { duration: 315, delay: (current.size % 8) * 38, easing: 'ease-out', fill: 'backwards' })
-      }
-      item = { marker: new Marker({ element: button }).setLngLat(position).addTo(map), button, feature }
-      const entry = item
-      button.addEventListener('click', event => {
-        event.stopPropagation()
-        activate(entry.feature)
-      })
-      markers.set(key, item)
+    if (!cluster) {
+      const place = allPlaces.get(key)
+      if (place) ensurePlace(place)
+      continue
     }
-    item.feature = feature
+    const position = feature.geometry.coordinates as [number, number]
+    const item = markers.get(key) ?? createPin(key, position)
+    item.cluster = feature
     const previous = item.marker.getLngLat()
     if (previous.lng !== position[0] || previous.lat !== position[1]) item.marker.setLngLat(position)
-    if (cluster) {
-      const count = Number(feature.properties.point_count)
-      item.button.firstElementChild!.textContent = String(count)
+    const count = String(feature.properties.point_count)
+    const face = item.button.firstElementChild!
+    if (face.textContent !== count) {
+      face.textContent = count
       item.button.setAttribute('aria-label', `放大查看 ${count} 家餐馆`)
-      item.button.dataset.size = count >= 30 ? 'large' : count >= 10 ? 'medium' : 'small'
-    } else {
-      const place = allPlaces.get(restaurantId!)!
-      item.button.setAttribute('aria-label', place.name)
-      item.button.dataset.name = place.name
-      item.button.classList.toggle('is-highlighted', restaurantId === props.hoveredId)
+      item.button.dataset.size = +count >= 30 ? 'large' : +count >= 10 ? 'medium' : 'small'
     }
   }
   if (current.size) intro = false
   for (const [key, item] of markers) {
-    if (current.has(key)) continue
+    if (current.has(key) || item.restoring) continue
     item.marker.remove()
     markers.delete(key)
   }
@@ -206,6 +212,7 @@ function rollPins() {
   if (!container.value || reduceMotion.matches) return
   const bounds = container.value.getBoundingClientRect()
   const candidates = Array.from(markers.values()).filter(({ button }) => {
+    if (button.getAttribute('aria-pressed') === 'true') return false
     const box = button.getBoundingClientRect()
     const x = box.left + box.width / 2
     const y = box.top + box.height / 2
@@ -216,19 +223,11 @@ function rollPins() {
     const face = item?.button.firstElementChild
     if (!face) continue
     rollEffects.push(face.animate([
-      { scale: 1, outlineColor: 'transparent' },
-      { scale: 1.27, outline: '6px solid #ffbe55a8', background: '#e98624', offset: .45 },
-      { scale: 1, outlineColor: 'transparent' },
+      { scale: 1 },
+      { scale: 1.24, color: '#ffd2ba', offset: .45 },
+      { scale: 1 },
     ], { duration: 230, delay: i * 91, easing: 'ease-out' }))
   }
-}
-
-// Change the screen-space center without resetting a user's zoom or moving to a preset.
-function shiftPanel(closed: boolean) {
-  const panel = stage.value?.parentElement?.querySelector<HTMLElement>('.restaurant-dock')
-  if (!map || !panel) return
-  const shift = (panel.offsetWidth + panel.offsetLeft) / 2
-  map.panBy([closed ? shift : -shift, 0], { duration: 320, easing: t => 1 - (1 - t) ** 3 })
 }
 
 function previewRestaurant() {
@@ -257,14 +256,14 @@ function scheduleMarkers() {
 function showArea(lake: boolean) {
   emit('browse')
   area.value = lake ? 'lake' : 'district'
-  void nextTick(() => map?.fitBounds(lake ? lakeBounds : props.data.overview, { padding: overviewPadding(), duration: 550, maxZoom: 14 }))
+  void nextTick(() => map?.fitBounds(lake ? lakeBounds() : props.data.overview, { padding: overviewPadding(), duration: 550, maxZoom: 14 }))
 }
 
 function fitResults(filtered: boolean) {
   if (!map || !props.places.length || props.picking) return
   if (!filtered) {
     area.value = 'lake'
-    map.fitBounds(lakeBounds, { padding: overviewPadding(), duration: 450 })
+    map.fitBounds(lakeBounds(), { padding: overviewPadding(), maxZoom: 14, duration: 450 })
     return
   }
   area.value = ''
@@ -278,64 +277,73 @@ function overviewPadding(results = false) {
   const node = stage.value?.parentElement
   const w = node?.clientWidth || 1000
   const h = node?.clientHeight || 650
-  const dock = node?.querySelector<HTMLElement>('.restaurant-dock')
-  if (w <= 760) {
-    const bottom = results && node?.classList.contains('expanded') ? h * .54 : Math.min(186, h * .32)
-    return { top: Math.min(results ? 108 : 80, h * .23), left: 21, right: 21, bottom: Math.min(bottom + 30, h * .59) }
+  const mobile = w <= 760
+  const list = node?.querySelector<HTMLElement>('.results-sheet')
+  const inset = results ? Math.min(54, w * .1) : 16
+  return {
+    top: Math.min(h * .28, (mobile ? 122 : 138) + (results ? 30 : 0)),
+    bottom: Math.min(h * .55, mobile && list ? h * .5 + 16 : 98),
+    left: !mobile && list ? list.offsetWidth + 46 : inset,
+    right: inset,
   }
-  const panelWidth = node?.classList.contains('folded') ? 0 : (dock?.offsetWidth || Math.max(354, Math.min(408, w * .29)))
-  const inset = Math.min(results ? 72 : 32, Math.floor((w - panelWidth) / 5))
-  return { top: 52, left: panelWidth + inset + 32, right: inset + 24, bottom: 68 }
 }
 
 function cameraOffset(detail = false): [number, number] {
   const padding = overviewPadding()
+  if (!detail) return [(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2]
   const node = stage.value?.parentElement
   const h = node?.clientHeight || 650
-  const mobile = (node?.clientWidth || 1000) <= 760
-  const dock = node?.querySelector<HTMLElement>('.restaurant-dock')
-  if (mobile && detail) return [0, -Math.min(h * .28, (dock?.offsetHeight || 280) / 2) + 16]
-  return [(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2]
+  const panel = node?.querySelector<HTMLElement>('.selection-sheet')
+  const bottom = panel ? h - panel.offsetTop : 140
+  const top = h <= 472 ? 70 : padding.top
+  // Leave room for the 76px flower above the coordinate and 36px name below.
+  return [0, (top - bottom) / 2 + 20]
 }
 
 function centerRestaurant(point: GeoPoint) {
   if (!map) return
   browseView ??= { center: map.getCenter(), zoom: map.getZoom() }
-  const pin = selectionMarker?.getElement().querySelector('i')
-  if (pin && !reduceMotion.matches) {
-    map.once('moveend', () => {
-      if (pin.isConnected && !reduceMotion.matches) pin.animate([
-        { translate: '0 0' }, { translate: '0 -14px', offset: .24 },
-        { translate: '0 0', offset: .48 }, { translate: '0 -6px', offset: .70 },
-        { translate: '0 0' },
-      ], { duration: 420, easing: 'ease-out' })
-    })
+  // Open up space around a dense group without zooming back out after a manual zoom.
+  const anchor = map.project(point)
+  let nearest = Infinity
+  for (const place of props.places) {
+    if (place.id === props.selectedId) continue
+    nearest = Math.min(nearest, anchor.dist(map.project(place.position)))
   }
-  map.flyTo({
-    center: [point.lng, point.lat], zoom: 15.55,
-    offset: cameraOffset(true), duration: 620,
-  })
+  const base = map.getCanvas().clientWidth <= 760 ? 13.7 : 14.4
+  const clearZoom = map.getZoom() + Math.log2(100 / Math.max(.01, nearest))
+  const zoom = Math.max(map.getZoom(), base, Math.min(map.getMaxZoom(), clearZoom))
+  map.easeTo({ center: [point.lng, point.lat], zoom, offset: cameraOffset(true), duration: 450 })
 }
 
 function finishInspection(restore: boolean) {
-  if (restore && browseView) map?.easeTo({ ...browseView, duration: 490 })
+  if (restore && browseView) map?.easeTo({ ...browseView, duration: 410 })
+  else {
+    area.value = ''
+    map?.stop()
+  }
   browseView = undefined
 }
 
-function syncSelection() {
-  selectionMarker?.remove()
-  selectionMarker = undefined
+function syncSelection(previousId?: string | null) {
+  if (!map || !ready) return
+  const previous = previousId && markers.get(previousId)
+  if (previous) {
+    previous.button.setAttribute('aria-pressed', 'false')
+    // Keep the same DOM pin while the worker puts this restaurant back into its tile.
+    if (!reduceMotion.matches) {
+      previous.restoring = window.setTimeout(() => {
+        previous.restoring = undefined
+        scheduleMarkers()
+      }, 290)
+    }
+  }
   const place = props.previewPlace ?? (props.selectedId ? allPlaces.get(props.selectedId) : undefined)
-  if (!map || !ready || !place) return
-
-  const element = document.createElement('div')
-  element.className = 'osm-selection'
-  element.setAttribute('aria-hidden', 'true')
-  const pin = document.createElement('i')
-  const name = document.createElement('span')
-  name.textContent = place.name
-  element.append(pin, name)
-  selectionMarker = new Marker({ element }).setLngLat([place.position.lng, place.position.lat]).addTo(map)
+  if (!place) return
+  const pin = ensurePlace(place)
+  window.clearTimeout(pin.restoring)
+  pin.restoring = undefined
+  pin.button.setAttribute('aria-pressed', 'true')
 }
 
 function useCenter() {
@@ -348,7 +356,7 @@ function changeZoom(offset: number) {
   map?.zoomTo(map.getZoom() + offset, { duration: 240 })
 }
 
-defineExpose({ rollPins, endRoll, shiftPanel, fitResults, centerRestaurant, finishInspection, resize: () => map?.resize() })
+defineExpose({ rollPins, endRoll, fitResults, centerRestaurant, finishInspection, resize: () => map?.resize() })
 
 onMounted(() => {
   if (!container.value) return
@@ -361,7 +369,7 @@ onMounted(() => {
       container: container.value,
       style: daylightStyle(props.data),
       ...(preview ? { center: [preview.position.lng, preview.position.lat], zoom: 14.8 } :
-        { bounds: lakeBounds, fitBoundsOptions: { padding: overviewPadding() } }),
+        { bounds: lakeBounds(), fitBoundsOptions: { padding: overviewPadding(), maxZoom: 14 } }),
       interactive: !preview,
       minZoom: 9, maxZoom: 19, maxBounds: props.data.bounds, maxPitch: 0, pitchWithRotate: false, dragRotate: false,
       touchPitch: false, renderWorldCopies: false, attributionControl: false,
@@ -375,8 +383,16 @@ onMounted(() => {
       console.error(event.error)
       mapError.value = preview ? '地图预览暂不可用。' : '地图加载遇到问题。仍可使用餐馆列表查看详情。'
     })
+    map.on('resize', () => {
+      if (!map || !props.selectedId || !stage.value?.clientWidth) return
+      const place = allPlaces.get(props.selectedId)
+      if (place) map.easeTo({ center: place.position, offset: cameraOffset(true), duration: 0 })
+    })
     map.on('click', event => {
+      if (preview || (event.originalEvent.target as Element)?.closest('.osm-marker')) return
+      if (legend.value) legend.value.open = false
       if (props.picking) emit('pick', { lng: event.lngLat.lng, lat: event.lngLat.lat })
+      else emit('browse')
     })
     map.on('load', () => {
       if (!map) return
@@ -386,7 +402,7 @@ onMounted(() => {
         loadingMap.value = false
         return
       }
-      addLandmarks()
+      addLakeLabel()
       map.on('dragstart', () => { area.value = '' })
       map.on('zoomstart', e => { if (e.originalEvent) area.value = '' })
       map.addSource(sourceId, {
@@ -402,21 +418,25 @@ onMounted(() => {
       scheduleMarkers()
       map.once('idle', () => { loadingMap.value = false })
     })
-    if (!preview) map.on('render', scheduleMarkers)
+    if (!preview) {
+      map.on('move', scheduleMarkers)
+      map.on('sourcedata', e => { if (e.sourceId === sourceId) scheduleMarkers() })
+      map.on('idle', scheduleMarkers)
+    }
   } catch (error) {
     console.error(error)
     mapError.value = props.previewPlace ? '地图预览暂不可用。' : '当前浏览器无法启动地图。仍可使用餐馆列表查看详情。'
   }
 })
 
-watch(() => props.places, () => {
+watch([() => props.places, () => props.selectedId], () => {
   void map?.getSource<GeoJSONSource>(sourceId)?.setData(placeGeoJson())
 })
 watch(() => [props.hoveredId, props.selectedId, props.picking], () => {
   previewRestaurant()
   scheduleMarkers()
 })
-watch(() => props.selectedId, syncSelection)
+watch(() => props.selectedId, (_, previous) => syncSelection(previous))
 watch(() => props.picking, async picking => {
   if (picking) {
     await nextTick()
@@ -427,10 +447,12 @@ watch(() => props.picking, async picking => {
 onUnmounted(() => {
   endRoll()
   cancelAnimationFrame(frame)
-  selectionMarker?.remove()
+  locationMarker?.remove()
   hoverMarker?.remove()
-  for (const item of markers.values()) item.marker.remove()
-  for (const marker of scenic) marker.remove()
+  for (const item of markers.values()) {
+    window.clearTimeout(item.restoring)
+    item.marker.remove()
+  }
   map?.remove()
   map = undefined
   if (workerUrl) URL.revokeObjectURL(workerUrl)
@@ -438,7 +460,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section ref="stage" class="map-stage" :class="{ 'map-picking': picking, 'lake-paused': gliding || picking || paused || selectedId }" :aria-label="previewPlace ? `${previewPlace.name}的位置` : '杭州市西湖区餐馆地图'" tabindex="-1">
+  <section ref="stage" class="map-stage" :class="{ 'map-picking': picking, 'has-selection': selectedId }" :aria-label="previewPlace ? `${previewPlace.name}的位置` : '杭州市西湖区餐馆地图'" tabindex="-1">
     <div ref="container" class="map-canvas"></div>
     <div v-if="picking" class="map-pick-actions">
       <strong><Crosshair/>点击地图选择位置</strong>
@@ -454,12 +476,12 @@ onUnmounted(() => {
         <button aria-label="回到西湖区全览" :aria-pressed="area === 'district' && !selectedId" @click="showArea(false)"><Scan/>全区</button>
       </div>
       <div class="map-controls" role="group" aria-label="地图控制">
-        <details class="map-legend">
+        <button class="locate" title="获取当前位置和直线距离" aria-label="获取当前位置和直线距离" :aria-busy="locating" :disabled="locating" @click="locate"><LocateFixed/></button>
+        <details ref="legend" class="map-legend">
           <summary aria-label="地图图例" title="地图图例"><Layers/></summary>
           <div class="map-legend-body">
             <p><b>12</b>附近餐馆数，点击放大</p>
-            <p><i></i>单家餐馆，点击查看</p>
-            <label class="ambient-toggle"><input v-model="paused" type="checkbox">暂停湖面动效</label>
+            <p><svg viewBox="0 0 64 64" aria-hidden="true"><path :d="petal" fill="currentColor"/></svg>当前选中的餐馆</p>
             <small>插画仅作示意，餐馆资料来自 OpenStreetMap 快照。</small>
           </div>
         </details>

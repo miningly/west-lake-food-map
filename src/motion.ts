@@ -65,7 +65,6 @@ export function useSheetDrag(sheet: Ref<HTMLElement | undefined>, open: Ref<bool
   function start(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0 || !sheet.value) return
     const handle = event.currentTarget as HTMLElement
-    if (!handle.matches('.mobile-toggle') && !matchMedia('(max-width: 760px)').matches) return
     handle.setPointerCapture(event.pointerId)
     suppressClick = false
     drag = { id: event.pointerId, y: event.clientY, start: sheet.value.offsetHeight, last: event.clientY,
@@ -81,8 +80,8 @@ export function useSheetDrag(sheet: Ref<HTMLElement | undefined>, open: Ref<bool
     drag.time = event.timeStamp
     drag.last = event.clientY
     const available = sheet.value.parentElement!.clientHeight
-    const min = drag.detail ? 96 : Math.min(155, available * .28)
-    const max = drag.detail ? drag.start : available * .54
+    const min = drag.detail ? 24 : 64
+    const max = drag.detail ? drag.start : available * .5
     height.value = Math.max(min, Math.min(max, drag.start + delta))
   }
   function cancel() {

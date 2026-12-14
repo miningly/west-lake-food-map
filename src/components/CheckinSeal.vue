@@ -17,7 +17,7 @@ onMounted(() => {
   if (!seal.value || reduceMotion.matches) return stop()
   const target = props.destination?.getBoundingClientRect()
   const page = document.querySelector('.map-layout')
-  const dock = page?.querySelector('.restaurant-dock')?.getBoundingClientRect()
+  const dock = page?.querySelector('.results-sheet')?.getBoundingClientRect()
   const phone = innerWidth <= 760
   const left = !phone && props.mapView && dock ? Math.max(0, dock.right) : 0
   const bottom = phone && props.mapView && dock ? dock.top : innerHeight

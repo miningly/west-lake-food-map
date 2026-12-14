@@ -1,22 +1,9 @@
-/* The map owns each marker's transform. Animate its children in local coordinates. */
-.cruise { position: relative }
-.swallows { position: absolute; top: -15px; left: 25%; width: 42px; height: 20px; opacity: 0 }
-.swallows b { position: absolute; width: 18px; height: 8px; left: 0; top: 0; color: #235459 }
-.swallows b:nth-child(2) { left: 19px; top: 8px; scale: .72 }
-.swallows b:nth-child(3) { left: 29px; top: -5px; scale: .56 }
-.swallows b::before, .swallows b::after {
-  content: ''; position: absolute; top: 0; width: 55%; height: 70%; border-top: 2px solid;
-  border-radius: 65% 85% 0 0; right: 48%; transform-origin: 100% 60%; rotate: 15deg;
-}
-.swallows b::after { left: 48%; transform-origin: 0 60%; rotate: -15deg }
-.ambient-toggle { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 14px; cursor: pointer }
-.ambient-toggle input { accent-color: var(--green); margin: 0; width: 16px; height: 16px }
 .toast.announcing { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0 }
 .map-controls .map-legend-body { max-height: 52dvh; overflow: auto }
 .die { width: 22px; height: 22px; position: relative; transform-style: preserve-3d; flex: none }
 .die i {
   position: absolute; inset: 0; background: #fff4cf; border: 1px solid #e5a458; border-radius: 5px;
-  backface-visibility: hidden; color: #184e39;
+  backface-visibility: hidden; color: #321a38;
 }
 .die i::before {
   content: ''; position: absolute; left: 8px; top: 8px; width: 4px; height: 4px;
@@ -39,83 +26,8 @@
   clip-path: polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);
 }
 .favorite-star:nth-child(odd) { background: #ed9a20 }
-@media (max-width: 760px) {
-  .detail-back, .mobile-toggle { touch-action: none; user-select: none }
-  .dragging .restaurant-dock { transition: none; overflow: clip }
-  .dragging .surprise { visibility: hidden }
-  .dragging .dock-results { overflow: hidden }
-  .map-layout:not(.inspecting, .expanded) .map-controls .map-legend { display: block }
-  .swallows { scale: .73; top: -12px }
-  .map-controls .map-legend-body { max-height: 37dvh }
-  .expanded .map-controls .map-legend-body { bottom: -60px }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .opening .brand strong { animation: write-in .6s .04s both }
-  .opening .guide-cover .landscape { animation: unfold .88s .06s cubic-bezier(.2,.7,.3,1) both }
-  .opening .guide-cover .seal { animation: small-stamp .35s .44s both }
-  .opening .guide-cover h1 { animation: write-in .54s ease-out both }
-  .mobile-toggle svg { transition: transform .28s }
-  .hover-pin span, .osm-restaurant:is(:hover,:focus-visible)::after { animation: float-label .23s cubic-bezier(.18,.83,.3,1.25) }
-  .result .dish { transition: translate .26s ease-out }
-  .result:focus-within .dish { translate: 0 -2px }
-  .result:focus-within .dish::before { transform: rotate(-3deg) scale(1.04) }
-  .dock-detail .restaurant-intro .dish { animation: dish-in .35s cubic-bezier(.2,.75,.32,1.22) both }
-  .dock-detail .restaurant-intro > div { animation: rise .25s .06s backwards }
-  .dock-detail p { animation: rise .26s .1s backwards }
-  .dock-detail .restaurant-actions { animation: rise .24s .14s backwards }
-  .surprise.rolling { animation: windup .63s ease-out }
   .surprise.rolling .die { animation: toss .63s both }
-  .cruise { animation: cruise 28s -4s infinite linear }
-  .cruise i { transform-origin: 50% 78%; animation: bob 3.8s infinite ease-in-out }
-  .cruise::before, .cruise::after {
-    content: ''; position: absolute; right: -4%; bottom: 19%; width: 38%; height: 12%; border-radius: 50%;
-    border-right: 1.5px solid #448fa2; border-bottom: 1px solid #448fa2;
-    animation: wake 2.8s linear infinite;
-  }
-  .cruise::after { animation-delay: -1.4s }
-  .swallows { animation: crossing 24s -1.5s linear infinite }
-  .swallows b { transform-origin: center 65%; animation: flap 1s ease-in-out infinite }
-  .swallows b:nth-child(2) { animation-delay: -.32s }
-  .swallows b:nth-child(3) { animation-delay: -.18s }
-  .lake-paused :is(.cruise, .cruise i, .swallows, .swallows b),
-  .lake-paused .cruise::before, .lake-paused .cruise::after { animation-play-state: paused }
-}
-@media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .result:hover .dish { translate: 0 -3px }
-}
-@media (prefers-reduced-motion:reduce) {
-  .ambient-toggle, .die, .favorite-star { display: none }
-  .result:hover .dish::before, .surprise:hover svg { transform: none }
-}
-@keyframes cruise {
-  0% { transform: translateX(var(--reach)); opacity: 0 }
-  6%, 94% { opacity: 1 }
-  100% { transform: translateX(calc(-1 * var(--reach))); opacity: 0 }
-}
-@keyframes bob {
-  0%,100% { transform: translateY(1px) rotate(.8deg) }
-  55% { transform: translateY(-1.5px) rotate(-1.2deg) }
-}
-@keyframes wake {
-  0% { transform: translateX(-30%) scale(.4); opacity: 0 }
-  30% { opacity: .7 }
-  to { transform: translate(65%,30%) scale(1.65); opacity: 0 }
-}
-@keyframes crossing {
-  0%, 39%, 100% { transform: translate(-100%,-8px); opacity: 0 }
-  5% { opacity: .78 }
-  15% { transform: translate(10%,-20px) }
-  25% { transform: translate(108%,-16px); opacity: .75 }
-  34%, 38% { transform: translate(193%,-32px); opacity: 0 }
-}
-@keyframes flap {
-  0%, 42%, 100% { transform: scaleY(1) rotate(4deg) }
-  20% { transform: scaleY(-.67) rotate(-4deg) }
-}
-@keyframes windup {
-  14% { scale: .94 }
-  48% { scale: 1.045; background-color: #217258 }
-  84% { scale: .99 }
 }
 @keyframes toss {
   0% { transform: perspective(250px) rotateZ(-12deg) }
@@ -125,8 +37,3 @@
   93% { transform: perspective(250px) translateY(-5px) rotateX(342deg) rotateY(526deg) }
   100% { transform: perspective(250px) rotateX(342deg) rotateY(526deg) }
 }
-@keyframes dish-in { from { opacity: 0; transform: scale(.83) rotate(-7deg) } }
-@keyframes float-label { from { translate: 0 9px; opacity: 0 } }
-@keyframes write-in { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 -4px 0 -4px) } }
-@keyframes unfold { from { clip-path: inset(0 100% 0 0); opacity: .2 } to { clip-path: inset(0); opacity: 1 } }
-@keyframes small-stamp { from { opacity: 0; scale: 1.75 } 65% { scale: .88 } }
