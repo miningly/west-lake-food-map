@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
-import { Map as MapIcon, Heart, Footprints, Plus, Search, SlidersHorizontal, List, ArrowRight, MapPin, X, Dices, Check, Camera, Star, Share2, RotateCcw, NotebookPen } from '@lucide/vue'
+import { Heart, Footprints, Search, SlidersHorizontal, List, ArrowRight, MapPin, X, Dices, Check, Camera, Star, RotateCcw, NotebookPen } from '@lucide/vue'
 import { LngLat } from 'maplibre-gl'
 import { firstVisit, moveResults, reduceMotion, sparkle, useSheetDrag } from './motion'
 import CheckinSeal from './components/CheckinSeal.vue'
 import FoodMap from './components/FoodMap.vue'
 import FoodPhoto from './components/FoodPhoto.vue'
+import FoodJournal from './components/FoodJournal.vue'
+import SavedPlaces from './components/SavedPlaces.vue'
+import PlaceName from './components/PlaceName.vue'
 import PlaceDetail from './components/PlaceDetail.vue'
 import {
   categories, categoryColors, compressPhoto, dateLabel, deleteEntry, district, loadEntries,
@@ -33,7 +36,9 @@ const isMap = computed(() => placeRoute.value === null && activeTab.value === 'm
 const pageHeading = ref<HTMLElement>()
 const favoriteKey = 'shiji-favorite-places-v1'
 const favorites = ref<string[]>([])
-let placeLink: HTMLAnchorElement | null = null
+let placeReturnTarget: HTMLElement | null = null
+let entryRow: HTMLButtonElement | undefined
+let originScroll = 0
 const dialog = ref<HTMLDialogElement>()
 const modal = ref<Modal | null>(null)
 const activeEntry = ref<FoodEntry | null>(null)
@@ -60,8 +65,6 @@ const confirmingDelete = ref(false)
 let imageRequest = 0
 
 const sorted = computed(() => [...entries.value].sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt)))
-const tagCounts = computed(() => categories.map(category => ({ category, count: entries.value.filter(entry => entry.category === category).length }))
-  .filter(tag => tag.count > 0).sort((left, right) => right.count - left.count))
 
 const mapData = shallowRef<XihuData>()
 const mapError = ref('')
@@ -89,6 +92,7 @@ const rank = (place: Restaurant) => {
 }
 const sheet = ref<HTMLElement>()
 const sheetToggle = ref<HTMLButtonElement>()
+const mapCheckin = ref<HTMLButtonElement>()
 const filterMenu = ref<HTMLDetailsElement>()
 const dockHeight = ref(0)
 const drag = useSheetDrag(sheet, listOpen, () => closeRestaurant())
@@ -132,7 +136,11 @@ const selectedLocation = computed(() => {
 })
 const routedPlace = computed(() => mapData.value?.restaurants.find(place => place.id === placeRoute.value))
 const placeVisits = computed(() => routedPlace.value ? sorted.value.filter(entry => entry.restaurantId === routedPlace.value?.id) : [])
-const favoritePlaces = computed(() => directory.value.filter(place => favorites.value.includes(place.id)))
+const favoritePlaces = computed(() => {
+  const saved = new Set(favorites.value)
+  return directory.value.filter(place => saved.has(place.id))
+})
+const entryPlace = computed(() => directory.value.find(place => place.id === activeEntry.value?.restaurantId))
 
 function historyTab(): Tab {
   const tab = history.state?.shijiPlaceOrigin ?? history.state?.shijiTab
@@ -149,11 +157,13 @@ function syncPlaceRoute() {
   if (next === null && tab === 'map') mapOpened.value = true
 }
 
-function openPlacePage(event: MouseEvent, id: string) {
+function openPlacePage(event: MouseEvent, id: string, origin?: HTMLElement) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
   status.value = ''
-  placeLink = event.currentTarget as HTMLAnchorElement
+  originScroll = window.scrollY
+  // The entry dialog's link unmounts on navigation. Return to its timeline row.
+  placeReturnTarget = origin ?? (event.currentTarget as HTMLElement)
   history.pushState({ shijiPlaceOrigin: activeTab.value }, '', placeHash(id))
   syncPlaceRoute()
 }
@@ -175,7 +185,10 @@ watch([placeRoute, routedPlace, mapError, mapData], async ([route], [previousRou
     pageHeading.value?.focus({ preventScroll: true })
   } else if (previousRoute !== null) {
     foodMap.value?.resize()
-    if (placeLink?.isConnected) placeLink.focus({ preventScroll: true })
+    if (placeReturnTarget?.isConnected) {
+      window.scrollTo(0, originScroll)
+      placeReturnTarget.focus({ preventScroll: true })
+    }
   }
 })
 
@@ -401,6 +414,7 @@ onMounted(async () => {
 })
 
 watch(modal, async value => {
+  if (value !== 'detail') entryRow = undefined
   if (value) finishStamp()
   await nextTick()
   if (value && !dialog.value?.open) dialog.value?.showModal()
@@ -434,6 +448,7 @@ function setTab(tab: Tab) {
   closeRestaurant({ restoreCamera: tab === 'map', focus: false })
   hoveredId.value = null
   listOpen.value = false
+  window.scrollTo(0, 0)
   const url = new URL(location.href)
   url.hash = ''
   if (placeRoute.value === null) history.replaceState({ shijiTab: tab }, '', url)
@@ -470,6 +485,7 @@ function choosePoint(point: GeoPoint) {
 function cancelPick() {
   picking.value = false
   if (resumeFormAfterPicking.value) modal.value = 'form'
+  else void nextTick(() => mapCheckin.value?.focus({ preventScroll: true }))
   resumeFormAfterPicking.value = false
 }
 
@@ -482,7 +498,8 @@ function pickAgain() {
   picking.value = true
 }
 
-function openEntry(entry: FoodEntry) {
+function openEntry(entry: FoodEntry, row?: HTMLButtonElement) {
+  entryRow = row
   confirmingDelete.value = false
   detailError.value = ''
   activeEntry.value = entry
@@ -594,10 +611,9 @@ async function exportPoster() {
       </button>
       <div class="region"><MapPin :size="17"/>杭州 · 西湖区</div>
       <nav class="app-nav" aria-label="页面导航">
-        <button aria-label="探索地图" :aria-current="isMap ? 'page' : undefined" @click="setTab('map')"><MapPin/> <span>探索</span></button>
+        <button aria-label="探索地图" :aria-current="activeTab === 'map' ? 'page' : undefined" @click="setTab('map')"><MapPin/> <span>探索</span></button>
         <button aria-label="我的收藏" :aria-current="activeTab === 'saved' ? 'page' : undefined" @click="setTab('saved')"><Heart/> <span>收藏</span></button>
         <button ref="journalButton" aria-label="我的足迹" :aria-current="activeTab === 'journal' ? 'page' : undefined" @click="setTab('journal')"><Footprints/> <span>足迹</span></button>
-        <button class="header-add" :disabled="loading || !mapData || picking" @click="startEntry"><NotebookPen/><span>打卡</span></button>
       </nav>
     </header>
 
@@ -672,6 +688,7 @@ async function exportPoster() {
             <div v-if="!matchingPlaces.length" class="empty-state" role="status">
               <Search/>{{ activeMeal && onlyScheduled ? '没有匹配该时段的营业记录' : '没有找到符合条件的餐馆' }}
               <button v-if="activeMeal && onlyScheduled" class="secondary-button" @click="onlyScheduled = false">加入按品类推荐的店</button>
+              <button v-if="mobile" class="secondary-button" :disabled="loading" @click="startEntry"><NotebookPen/>选点打卡</button>
               <button class="plain-button" @click="clearFilters"><RotateCcw/>重置筛选</button>
             </div>
             <article v-for="place in matchingPlaces" :data-place="place.id" :key="place.id" class="result">
@@ -706,6 +723,11 @@ async function exportPoster() {
             <a class="open-place" :href="placeHash(selected.id)" :aria-label="'查看详情 · ' + selected.name" title="查看详情" @click="openPlacePage($event, selected.id)"><ArrowRight/></a>
           </div>
         </section>
+        <button v-if="!mobile || !listOpen" ref="mapCheckin" class="map-checkin" :disabled="loading"
+          :aria-label="selected ? '打卡 · ' + selected.name : '打卡 · 在地图上选点'"
+          :title="selected ? '在' + selected.name + '打卡' : '选点打卡'" @click="startEntry">
+          <NotebookPen/>打卡
+        </button>
       </template>
     </main>
     <PlaceDetail v-if="routedPlace && mapData" :key="routedPlace.id" :place="routedPlace" :map-data="mapData" :visits="placeVisits"
@@ -716,49 +738,11 @@ async function exportPoster() {
       <h1 ref="pageHeading" tabindex="-1">{{ mapError || (mapData ? '找不到这家餐馆' : '正在读取餐馆资料…') }}</h1>
       <button v-if="mapError" type="button" class="secondary-button" @click="loadMap">重试</button>
     </main>
-    <main v-else-if="activeTab === 'saved'" class="journal-layout">
-      <div class="journal-heading"><h1>我的收藏</h1><span>{{ favoritePlaces.length }} 家餐馆</span></div>
-      <div v-if="!favoritePlaces.length" class="empty-state panel">
-        <Heart/>点餐馆旁的爱心，把想去的店收在这里。
-        <button class="secondary-button" @click="setTab('map')"><MapIcon/>去找店</button>
-      </div>
-      <div v-else class="saved-grid">
-        <article v-for="place in favoritePlaces" :key="place.id" class="result panel">
-          <a class="dock-place" :href="placeHash(place.id)" @click="openPlacePage($event, place.id)">
-            <span class="dish" :class="illustration(place)" aria-hidden="true"></span>
-            <span class="place-copy"><strong>{{ place.name }}</strong><span>{{ foodType(place) || cuisineLabel(place) }}</span><small><MapPin/>{{ restaurantAddress(place) || '西湖区' }}</small></span>
-          </a>
-          <button class="heart" aria-pressed="true" :aria-label="'取消收藏' + place.name" @click="toggleFavorite(place.id, $event)"><Heart/></button>
-        </article>
-      </div>
-    </main>
-    <main v-else-if="activeTab === 'journal'" class="journal-layout">
-      <div class="journal-heading">
-        <h1>我的足迹</h1>
-        <button type="button" class="secondary-button" :disabled="!entries.length" @click="posterError = ''; modal = 'poster'"><Share2/>分享海报</button>
-      </div>
-      <div class="journal-grid">
-        <section class="journal-stats" aria-label="打卡统计">
-          <div class="journal-count"><strong>{{ entries.length }}</strong><span>次打卡</span></div>
-          <h2>口味分布</h2>
-          <div v-for="tag in tagCounts" :key="tag.category" class="journal-bar">
-            <span>{{ tag.category }}</span><div><i :style="{ width: `${tag.count / entries.length * 100}%`, backgroundColor: categoryColors[tag.category] }"></i></div><strong>{{ tag.count }}</strong>
-          </div>
-          <p v-if="!tagCounts.length" class="empty-state">暂无统计</p>
-        </section>
-        <section class="journal-timeline" aria-labelledby="timeline-title">
-          <h2 id="timeline-title">打卡时间线</h2>
-          <div v-if="!sorted.length" class="empty-state"><Footprints/>在这里回顾每一餐，写下第一条打卡吧。<button class="secondary-button" @click="startEntry"><Plus/>记一笔</button></div>
-          <button v-for="entry in sorted" :key="entry.id" type="button" class="timeline-row" @click="openEntry(entry)">
-            <time :datetime="entry.createdAt">{{ dateLabel(entry.createdAt) }}</time>
-            <FoodPhoto v-if="entry.samplePhoto || entry.photo" :sample="entry.samplePhoto" :photo="entry.photo" :category="entry.category" />
-            <span v-else class="dish" :class="entryArt(entry, directory)" aria-hidden="true"></span>
-            <span><strong>{{ entry.name }}</strong><small>{{ entry.category }} · {{ district(entry.position, entry.restaurantId) }}</small><span v-if="entry.note" class="timeline-note">{{ entry.note }}</span></span>
-            <b v-if="entry.rating !== null" class="score"><Star/>{{ entry.rating.toFixed(1) }}</b>
-          </button>
-        </section>
-      </div>
-    </main>
+    <SavedPlaces v-if="activeTab === 'saved'" v-show="placeRoute === null" :places="favoritePlaces"
+      :entries="sorted" :loading="loading || !mapData" :error="mapError" @explore="setTab('map')"
+      @open="openPlacePage" @remove="toggleFavorite"/>
+    <FoodJournal v-if="activeTab === 'journal'" v-show="placeRoute === null" :entries="sorted" :places="directory"
+      :loading="loading" @poster="posterError = ''; modal = 'poster'" @start="startEntry" @open="openEntry"/>
 
     <CheckinSeal v-if="stamped" :created="stamped" :map-view="isMap" :destination="journalButton" @done="finishStamp" />
     <output v-if="status" class="toast" :class="{ announcing: stamped }" aria-live="polite">
@@ -805,18 +789,24 @@ async function exportPoster() {
         <FoodPhoto v-if="activeEntry.photo || activeEntry.samplePhoto" :sample="activeEntry.samplePhoto" :photo="activeEntry.photo" :category="activeEntry.category" />
         <div class="detail-content">
           <span class="eyebrow">{{ district(activeEntry.position, activeEntry.restaurantId) }} · {{ dateLabel(activeEntry.createdAt) }}</span>
-          <span v-if="!activeEntry.photo && !activeEntry.samplePhoto" class="dish" :class="entryArt(activeEntry, directory)" aria-hidden="true"></span>
-          <h2>{{ activeEntry.name }}</h2>
+          <div class="entry-title">
+            <span v-if="!activeEntry.photo && !activeEntry.samplePhoto" class="dish" :class="entryArt(activeEntry, directory)" aria-hidden="true"></span>
+            <div>
+              <h2><PlaceName :name="activeEntry.name"/></h2>
+              <a v-if="entryPlace && !routedPlace" class="entry-place-link" :href="placeHash(entryPlace.id)"
+                @click="openPlacePage($event, entryPlace.id, entryRow)">查看餐馆详情<ArrowRight/></a>
+            </div>
+          </div>
           <div class="detail-meta">
             <span class="entry-category" :style="{ '--category-color': categoryColors[activeEntry.category] }"><i></i>{{ activeEntry.category }}</span>
-            <span v-if="activeEntry.rating !== null" class="detail-rating">★ {{ Number(activeEntry.rating).toFixed(1) }}</span>
+            <span v-if="activeEntry.rating !== null" class="score"><Star/>{{ Number(activeEntry.rating).toFixed(1) }}</span>
             <span v-if="activeEntry.price !== null">人均 ¥{{ activeEntry.price }}</span>
           </div>
           <p v-if="activeEntry.note" class="detail-note">{{ activeEntry.note }}</p>
           <p class="verification" :class="activeEntry.verification?.status"><strong>模拟到店校验</strong><span>{{ activeEntry.verificationSkipped ? '已跳过校验' : activeEntry.verification ? verificationLabel[activeEntry.verification.status] : '未验证' }}</span></p>
           <p v-if="detailError" class="form-error" role="alert">{{ detailError }}</p>
           <div v-if="confirmingDelete" class="detail-actions delete-confirm"><span>删除这条打卡？</span><button type="button" class="plain-button" :disabled="busy" @click="confirmingDelete = false">取消</button><button class="primary-button" type="button" :disabled="busy" @click="removeEntry(activeEntry)">确认删除</button></div>
-          <div v-else class="detail-actions"><button type="button" class="secondary-button" @click="editEntry(activeEntry)">编辑</button><button type="button" class="plain-button delete-button" @click="confirmingDelete = true">删除打卡</button></div>
+          <div v-else class="detail-actions"><button type="button" class="tonal-action" @click="editEntry(activeEntry)"><NotebookPen/>编辑打卡</button><button type="button" class="plain-button delete-button" @click="confirmingDelete = true">删除打卡</button></div>
         </div>
       </section>
 

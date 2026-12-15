@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import atlas from './assets/lake-guide.png?inline'
 import './style.css'
 import './map.css'
+import './library.css'
 import './motion.css'
 import App from './App.vue'
 

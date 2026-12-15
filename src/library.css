@@ -1,0 +1,321 @@
+/* Shared frame for saved places, the journal and restaurant pages. */
+.workspace:not(.is-map) {
+  --page-width: 1160px;
+  --side: clamp(24px, 4vw, 60px);
+  --secondary-ink: #735c6d;
+  --surface: #f5eee8;
+  --peach: #ffe0cf;
+}
+.workspace:not(.is-map) .app-header,
+.journal-layout, .place-layout {
+  width: min(100%, calc(var(--page-width) + var(--side) * 2));
+  margin-inline: auto;
+  padding-inline: var(--side);
+}
+.workspace:not(.is-map) .app-header { height: 100px }
+.workspace:not(.is-map) .brand { padding-left: 0 }
+.workspace:not(.is-map) .region { color: var(--secondary-ink); font-size: 14px }
+.journal-layout, .place-layout { padding-block: clamp(24px, 3vw, 44px) 72px }
+.journal-heading, .visits-heading, .place-toolbar, .taste-chart h2 {
+  display: flex; align-items: center; gap: 12px;
+}
+.journal-heading { justify-content: space-between; margin-bottom: 30px }
+.journal-heading h1, .restaurant-intro h1 {
+  font-size: clamp(35px, 3.6vw, 48px); font-weight: 850; line-height: 1.2; letter-spacing: -.035em;
+}
+.journal-heading h1 { display: flex; align-items: center; gap: 14px }
+.journal-heading h1::before { content: ''; width: 8px; height: .82em; background: var(--orange); border-radius: 8px; rotate: 9deg }
+.tonal-action, .library-empty .primary-button, .place-actions .primary-button, .place-toolbar button, .filter-reset {
+  display: inline-flex; justify-content: center; align-items: center; gap: 9px;
+  min-height: 46px; border-radius: 40px; padding-inline: 21px; font-size: 15px; font-weight: 700;
+}
+.tonal-action, .filter-reset { background: var(--lavender); color: var(--ink) }
+.tonal-action svg, .place-actions svg, .place-toolbar svg, .library-empty button svg { width: 21px; height: 21px; stroke-width: 2.2 }
+.library-empty .primary-button, .place-actions .primary-button { background: #d9390f; font-size: 16px }
+.library-empty .primary-button:hover, .place-actions .primary-button:hover { background: #b4310f }
+.food-stamp { display: block; color: var(--ink); width: 100%; height: auto }
+.library-empty, .filtered-empty {
+  display: flex; align-items: center; flex-direction: column; justify-content: center;
+  text-align: center; padding: 22px 0 48px; min-height: min(62dvh, 600px);
+}
+.library-empty .food-stamp { width: clamp(242px, min(26vw, 38dvh), 340px); margin-bottom: 21px }
+.library-empty h2, .filtered-empty h2 { font-size: clamp(23px, 2.15vw, 30px); line-height: 1.3; font-weight: 800 }
+.library-empty p { color: var(--secondary-ink); margin-top: 11px; text-wrap: balance }
+.library-empty .primary-button { margin-top: 26px; padding: 0 28px; min-height: 54px }
+.filtered-empty { gap: 18px; min-height: 320px }
+.filtered-empty > svg { width: 42px; height: 42px; color: var(--orange) }
+
+/* Saved restaurants */
+.saved-filters { display: flex; gap: 8px; margin-bottom: 24px }
+.saved-filters button {
+  gap: 9px; min-height: 44px; padding: 0 18px; border-radius: 28px;
+  color: var(--plum); background: var(--surface); font-weight: 700;
+}
+.saved-filters b, .taste-legend b { font: 700 14px/1.2 system-ui; font-variant-numeric: tabular-nums }
+.saved-filters b { opacity: .8 }
+.saved-filters button[aria-pressed=true], .taste-legend button[aria-pressed=true] { background: var(--ink); color: white }
+.saved-filters [aria-pressed=true] b { color: var(--lavender); opacity: 1 }
+.saved-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px; position: relative;
+}
+.saved-item {
+  position: relative; min-width: 0; background: #fff;
+  border-radius: 30px; box-shadow: 0 2px 4px #46203506, inset 0 0 0 1px #4324310e;
+  transition: transform .26s var(--spring), box-shadow .2s;
+}
+.saved-link {
+  display: flex; align-items: center; height: 100%; padding: 18px 58px 18px 18px;
+  gap: 23px; border-radius: inherit;
+}
+.saved-item .heart { right: 12px; top: 12px; background: #fff0e9 }
+.saved-item .heart svg { width: 22px; height: 22px }
+.saved-item .link-arrow { position: absolute; bottom: 23px; right: 24px; color: var(--secondary-ink); transition: transform .22s }
+.saved-link > :is(.food-photo,.dish), .restaurant-intro > :is(.food-photo,.dish) {
+  width: clamp(105px, 10vw, 134px); height: auto; aspect-ratio: 1; border-radius: 23%;
+}
+.saved-link > .dish, .restaurant-intro > .dish { border-radius: 50% }
+.saved-item:nth-child(4n+2) .dish, .saved-item:nth-child(4n+3) .dish { border-radius: 40% 22% 40% 22% }
+.saved-copy, .restaurant-intro > div, .entry-title > div { flex: 1; min-width: 0 }
+.branch-name { display: inline-block; max-width: 100%; vertical-align: baseline; font-size: .79em; font-weight: 650; color: var(--plum) }
+.price { white-space: nowrap }
+.saved-kind, .place-category { color: var(--plum); font-size: 13px; font-weight: 650; overflow-wrap: anywhere }
+.saved-copy h2 {
+  margin: 5px 0 8px; font-size: clamp(19px, 1.7vw, 24px); line-height: 1.3; font-weight: 800;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.saved-copy p, .visit-label { display: flex; align-items: center; gap: 5px; color: var(--secondary-ink); font-size: 14px; overflow-wrap: anywhere }
+.saved-copy svg { height: 16px; width: 16px }
+.visit-label { margin-top: 7px; color: #316b54; font-size: 13px; font-weight: 600 }
+.visit-label svg { border-radius: 50%; padding: 2px; stroke-width: 3; background: #d1f0e1 }
+.saved-grid .saved-leave-active { position: absolute; width: calc(50% - 7px); transition: opacity .16s, transform .16s; pointer-events: none }
+.saved-leave-to, .saved-enter-from { opacity: 0; transform: scale(.95) }
+.saved-grid .saved-enter-active { transition: opacity .24s, transform .26s var(--spring) }
+
+/* Journal summary and the shared visit timeline. */
+.journal-grid { display: grid; grid-template-columns: minmax(280px, 30%) minmax(0, 1fr); gap: clamp(32px, 5vw, 68px); align-items: start }
+.journal-stats { min-width: 0 }
+.journal-count {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--lavender); border-radius: 32px; padding: 26px 0 26px 26px; isolation: isolate;
+}
+.journal-count h2 { font-size: 16px }
+.journal-count p { margin-block: 4px 7px; font-weight: 700; white-space: nowrap }
+.journal-count strong { font: 850 clamp(42px,4.5vw,62px)/1.14 system-ui; letter-spacing: -.05em }
+.journal-count span { color: var(--plum); font-size: 14px; white-space: nowrap }
+.journal-count .food-stamp { width: 53%; flex: 0 1 auto; min-width: 0; rotate: 7deg }
+.taste-chart { padding: 24px 8px 0 }
+.taste-chart h2 { font-size: 18px }
+.taste-strip { display: flex; gap: 3px; margin: 16px 0; height: 13px; border-radius: 20px; overflow: hidden }
+.taste-strip i { min-width: 4px; border-radius: 4px; transition: opacity .25s }
+.taste-strip .muted { opacity: .2 }
+.taste-legend { display: flex; gap: 7px; flex-wrap: wrap }
+.taste-legend button { gap: 7px; border-radius: 24px; background: var(--surface); padding: 0 13px; height: 40px; font-size: 14px; font-weight: 600 }
+.taste-legend i { width: 10px; height: 10px; border-radius: 50% }
+.taste-legend button[aria-pressed=true] i { outline: 1px solid white }
+.visits-heading { min-height: 42px; margin-bottom: 15px }
+.visits-heading h2 { font-size: clamp(21px, 2vw, 27px); font-weight: 800 }
+.filter-reset { min-height: 38px; padding-inline: 14px; margin-left: auto; font-size: 14px }
+.filter-reset svg { width: 16px; height: 16px }
+.history-month + .history-month { margin-top: 26px }
+.history-month h3 { display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 650; color: var(--secondary-ink); margin-bottom: 5px }
+.history-month h3::after { content: ''; background: var(--line); height: 1px; flex: 1 }
+.timeline-row {
+  position: relative; width: 100%; text-align: left; justify-content: flex-start;
+  border-radius: 22px; gap: clamp(14px, 1.6vw, 24px); padding: 17px 12px 17px 4px;
+}
+.timeline-row + .timeline-row::before {
+  content: ''; position: absolute; top: 0; height: 1px; left: 72px; right: 15px; background: var(--line);
+}
+.timeline-row time { display: grid; text-align: center; width: 46px; flex: none; font-size: 13px; color: var(--secondary-ink) }
+.timeline-row time strong { color: var(--ink); font: 780 26px/1.25 system-ui }
+.timeline-row :is(.dish,.food-photo) { width: 86px; height: 86px; border-radius: 23px }
+.visit-copy { display: grid; flex: 1; min-width: 0; gap: 5px }
+.visit-copy strong { font-size: 19px; line-height: 1.34; overflow-wrap: anywhere }
+.visit-meta { font-size: 14px; color: var(--secondary-ink) }
+.timeline-note, .visit-copy strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.timeline-note { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line }
+.visit-arrow { color: var(--muted) }
+.score, .average, .visit-total {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+  font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums;
+}
+.score, .visit-total { padding: 5px 11px; border-radius: 24px; background: var(--lavender) }
+.score { background: #ffe5cb; color: #7b3507 }
+.score svg, .average svg { width: 16px; height: 16px; fill: #e26214; stroke: none }
+.entry-title { display: flex; gap: 16px; align-items: center }
+.entry-title .dish { border-radius: 50% }
+.entry-title h2 { padding-right: 0; margin-bottom: 5px }
+.entry-detail .detail-meta { padding-block: 4px; gap: 14px }
+.entry-detail .detail-actions:not(.delete-confirm) { flex-direction: row-reverse; justify-content: space-between; margin-top: 5px }
+.entry-detail .detail-note { white-space: pre-line }
+.entry-place-link { display: inline-flex; align-items: center; gap: 5px; width: fit-content; font-size: 14px; font-weight: 650; color: var(--plum) }
+.entry-place-link:hover { text-decoration: underline }
+
+/* Restaurant page */
+.place-layout { padding-top: 20px }
+.place-toolbar { margin-bottom: 26px; gap: 10px }
+.place-toolbar button { background: var(--surface); padding-inline: 17px }
+.place-toolbar .place-back { margin-right: auto; padding-left: 12px }
+.place-toolbar .place-favorite[aria-pressed=true] { color: #b33410; background: var(--peach) }
+.place-overview { display: grid; grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); gap: clamp(30px, 5vw, 68px) }
+.place-info { padding-block: 15px; min-width: 0; align-self: center }
+.restaurant-intro { display: flex; align-items: center; gap: clamp(18px, 2vw, 26px) }
+.restaurant-intro h1 { margin-top: 9px; overflow-wrap: anywhere; font-size: clamp(28px, 2.75vw, 40px); line-height: 1.24 }
+.place-category { width: fit-content; background: var(--lavender); padding: 4px 13px; border-radius: 24px; font-size: 14px }
+.place-metadata { display: grid; gap: 11px; margin: 24px 0 28px }
+.place-metadata a, .place-metadata p {
+  display: flex; align-items: flex-start; gap: 11px; font-size: 16px; color: var(--secondary-ink); overflow-wrap: anywhere;
+}
+.place-metadata a { color: var(--ink); width: fit-content; font-weight: 600 }
+.place-metadata a:hover { text-decoration: underline }
+.place-metadata svg { width: 20px; height: 20px; margin-top: 2px; color: var(--plum) }
+.place-metadata a svg:last-child { width: 16px; height: 16px; margin-left: -6px }
+.place-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.place-actions > :is(.primary-button, .tonal-action) { padding-inline: 6px; min-height: 56px; font-size: 16px }
+.place-share-status, .place-share-text { margin-top: 12px; font-size: 14px; color: var(--secondary-ink) }
+.place-map { position: relative; min-height: 330px; isolation: isolate; border-radius: 38px; overflow: hidden }
+.place-map .map-stage { --gutter: 15px }
+.place-visits { margin-top: 38px; border-top: 1px solid var(--line); padding-top: 24px }
+.average { margin-left: auto; font-size: 15px }
+.visits-empty { display: flex; align-items: center; gap: 18px; padding: 20px 24px; background: var(--surface); border-radius: 26px }
+.visits-empty > span { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: 50% 50% 18% 50%; background: var(--lavender); rotate: -8deg }
+.visits-empty svg { width: 26px; height: 26px }
+.visits-empty p { font-weight: 700; font-size: 16px }
+.visits-empty small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--secondary-ink) }
+@media (hover:hover) {
+  .tonal-action:hover, .place-toolbar button:hover, .filter-reset:hover { background: #daccf2; color: var(--ink) }
+  .saved-item:hover { transform: translateY(-3px); box-shadow: 0 6px 18px #45263d12 }
+  .saved-item .heart:hover { background: var(--peach) }
+  .saved-link:hover .dish::before { transform: rotate(-4deg) scale(1.06) }
+  .saved-link:hover .link-arrow { transform: translate(3px, -3px) }
+  .timeline-row:hover, .saved-filters button[aria-pressed=false]:hover, .taste-legend button[aria-pressed=false]:hover { background: var(--tint) }
+}
+@media (max-width: 990px) {
+  .saved-link { gap: 14px; padding: 16px 50px 16px 14px }
+  .saved-link > :is(.food-photo,.dish) { width: 90px }
+  .saved-item .heart { right: 8px; top: 8px }
+  .saved-item .link-arrow { right: 18px }
+  .journal-grid { grid-template-columns: 260px minmax(0, 1fr); gap: 22px }
+  .timeline-row { gap: 12px; padding-inline: 0 4px }
+  .timeline-row :is(.dish,.food-photo) { width: 72px; height: 72px; border-radius: 18px }
+  .visit-arrow { display: none }
+  .restaurant-intro > :is(.food-photo,.dish) { width: 88px }
+  .place-map { min-height: 280px }
+}
+@media (min-width: 761px) {
+  .workspace:not(.is-map) .app-header { position: sticky; top: 0; background: var(--paper) }
+  .journal-stats { position: sticky; top: 114px }
+  .taste-legend { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .taste-legend b { margin-left: auto }
+  .workspace:not(.is-map) :focus-visible { scroll-margin-top: 115px }
+}
+@media (min-width: 761px) and (max-height: 615px) {
+  .journal-stats, .workspace:not(.is-map) .app-header { position: static }
+}
+@media (max-width: 760px) {
+  .workspace:not(.is-map) { --side: clamp(18px, 5vw, 30px) }
+  .workspace:not(.is-map) .toast { top: auto; bottom: calc(var(--header) + 14px) }
+  .workspace:not(.is-map) .app-header { padding-inline: 0; height: var(--header) }
+  .journal-layout, .place-layout { padding-block: calc(24px + env(safe-area-inset-top)) calc(var(--header) + 28px) }
+  .journal-heading { margin-bottom: 22px }
+  .journal-heading h1 { font-size: 31px; gap: 10px }
+  .journal-heading h1::before { width: 6px }
+  .journal-heading .tonal-action { padding-inline: 15px; font-size: 14px; min-height: 44px; gap: 6px }
+  .journal-heading svg { width: 18px; height: 18px }
+  .library-empty { min-height: min(66dvh, 610px); padding-bottom: 20px }
+  .library-empty p { font-size: 14px; max-width: 22em }
+  .library-empty .food-stamp { width: min(74vw, 32dvh, 280px) }
+  .saved-grid { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  .saved-grid .saved-leave-active { width: 100% }
+  .saved-filters { gap: 7px; margin-bottom: 18px }
+  .saved-filters button { flex: 1; font-size: 14px; padding: 0 8px; gap: 6px; white-space: nowrap }
+  .saved-item { border-radius: 24px }
+  .saved-link { min-height: 127px }
+  .saved-copy h2 { margin: 4px 0 }
+  .saved-copy .branch-name, .restaurant-intro .branch-name, .entry-title .branch-name { display: block; font-size: .73em; line-height: 1.45; margin-left: -.45em }
+  .saved-copy h2:has(.branch-name) { display: block }
+  .saved-copy .branch-name { text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
+  .restaurant-intro .branch-name { margin-top: 2px }
+  .saved-copy p, .saved-kind, .visit-label { font-size: 12px }
+  .saved-item .heart { background: transparent }
+  .saved-item .link-arrow { bottom: 17px }
+  .journal-grid, .place-overview { display: flex; flex-direction: column; gap: 0 }
+  .journal-count { padding: 16px 18px 16px 22px; border-radius: 26px }
+  .journal-count .food-stamp { width: 130px; margin: -5px 0 }
+  .journal-count h2, .journal-count p { display: inline; font-size: 15px }
+  .journal-count p { white-space: nowrap }
+  .journal-count strong { font-size: 36px; margin: 0 3px }
+  .journal-count span { display: block; margin-top: 4px; font-size: 13px }
+  .taste-chart { padding: 18px 0 22px }
+  .taste-chart h2 { font-size: 16px }
+  .taste-strip { margin: 10px 0; height: 10px }
+  .taste-legend button { font-size: 13px; height: 38px; gap: 5px; padding-inline: 11px }
+  .taste-legend i { width: 8px; height: 8px }
+  .visits-heading { gap: 8px; margin-bottom: 10px; min-height: 37px }
+  .timeline-row { gap: 10px; padding-block: 14px }
+  .timeline-row time { width: 32px; font-size: 12px }
+  .timeline-row time strong { font-size: 21px }
+  .timeline-row :is(.dish,.food-photo) { width: 62px; height: 62px; border-radius: 16px }
+  .timeline-row + .timeline-row::before { left: 42px; right: 0 }
+  .visit-copy { gap: 3px }
+  .visit-copy strong { font-size: 16px }
+  .visit-meta, .history-month h3 { font-size: 13px }
+  .timeline-note { font-size: 13px; -webkit-line-clamp: 1 }
+  .score, .visit-total { font-size: 13px; padding: 4px 8px; gap: 3px }
+  .score svg { width: 14px; height: 14px }
+  .average { font-size: 13px }
+  .place-layout:has(.place-overview) { padding-top: 0; position: relative; isolation: isolate }
+  .place-toolbar { position: absolute; inset: calc(14px + env(safe-area-inset-top)) var(--side) auto; z-index: 2; gap: 8px; pointer-events: none }
+  .place-toolbar button, .place-toolbar .place-back { pointer-events: auto; padding: 0; min-width: 44px; min-height: 44px; background: var(--paper); box-shadow: var(--shadow) }
+  .place-toolbar .place-back { padding-inline: 9px 15px; font-size: 14px; gap: 3px }
+  .place-toolbar span { display: none }
+  .place-map { order: -1; margin-inline: calc(-1 * var(--side)); border-radius: 0; min-height: 0; height: clamp(258px, 36dvh, 350px) }
+  .place-map .map-stage { --raise: 30px; --gutter: var(--side) }
+  .place-info {
+    width: calc(100% + 2 * var(--side)); z-index: 1; background: var(--paper);
+    border-radius: 32px 32px 0 0; padding: 23px var(--side) 0; margin-top: -29px;
+  }
+  .restaurant-intro { gap: 16px }
+  .restaurant-intro > :is(.food-photo,.dish) { width: clamp(78px, 22vw, 98px) }
+  .restaurant-intro h1 { margin-top: 6px; font-size: 26px }
+  .place-category { font-size: 13px; padding: 3px 11px }
+  .place-metadata { gap: 10px; margin: 18px 0 21px }
+  .place-metadata a, .place-metadata p { font-size: 15px; gap: 9px }
+  .place-actions > :is(.primary-button,.tonal-action) { min-height: 51px; font-size: 15px }
+  .place-visits { margin-top: 24px; padding-top: 19px }
+  .visits-empty { padding: 16px; gap: 12px; border-radius: 22px }
+  .visits-empty > span { width: 42px; height: 42px }
+  .visits-empty svg { width: 21px; height: 21px }
+  .visits-empty p { font-size: 15px }
+  .visits-empty small { font-size: 13px }
+}
+@media (max-width: 365px) {
+  .workspace:not(.is-map) { --side: 13px }
+  .journal-heading h1 { font-size: 27px }
+  .journal-heading .tonal-action { padding-inline: 12px }
+  .saved-filters button { padding-inline: 3px; gap: 4px }
+  .saved-link { padding: 13px 44px 13px 10px; gap: 10px }
+  .saved-link > :is(.food-photo,.dish) { width: 72px }
+  .saved-copy h2 { font-size: 17px }
+  .saved-item .heart { right: 4px }
+  .saved-item .link-arrow { right: 15px }
+  .journal-count { padding-inline: 16px 5px }
+  .journal-count strong { font-size: 30px }
+  .journal-count .food-stamp { width: 99px }
+  .timeline-row { gap: 8px }
+  .timeline-row :is(.dish,.food-photo) { width: 49px; height: 49px; border-radius: 13px }
+  .visits-heading h2 { font-size: 19px }
+  .restaurant-intro h1 { font-size: 23px }
+  .visits-empty { padding: 12px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .visit-history, .place-info, .journal-heading { animation: rise .26s ease-out }
+  .food-stamp { animation: stamp-arrive .46s var(--spring) }
+  .stamp-accent { transform-box: fill-box; transform-origin: center; animation: stamp-arrive .38s .13s var(--spring) backwards }
+  .saved-filters [aria-pressed=true], .visit-label { animation: stamp-arrive .23s var(--spring) }
+}
+@keyframes stamp-arrive {
+  from { opacity: 0; transform: scale(.86) rotate(-6deg) }
+  to { opacity: 1; transform: none }
+}

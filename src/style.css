@@ -168,54 +168,11 @@ svg { flex: none; width: 19px; height: 19px; stroke-width: 1.9 }
 .visited svg { width: 12px; height: 14px }
 .heart, .close-dialog { position: absolute; right: 0; top: 6px; width: 44px; height: 44px; border-radius: 50%; color: #806b77; z-index: 1 }
 .heart svg { width: 21px; height: 21px }
-.heart:hover, .heart[aria-pressed=true], .place-actions [aria-pressed=true] { color: var(--orange) }
-.heart[aria-pressed=true] svg, .place-actions [aria-pressed=true] svg { fill: currentColor }
+.heart:hover, .heart[aria-pressed=true], .place-favorite[aria-pressed=true] { color: var(--orange) }
+.heart[aria-pressed=true] svg, .place-favorite[aria-pressed=true] svg { fill: currentColor }
 @keyframes rise { from { translate: 0 9px; opacity: 0 } }
-.restaurant-intro { display:flex; align-items:center; gap:16px; margin-bottom:20px }
-/* Collections, journal and place pages */
-.journal-layout, .place-layout { max-width: 1160px; margin: 0 auto; padding: 33px var(--gutter) 60px }
-.journal-heading, .place-visits-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 22px }
-.journal-heading h1 { font-size: 36px; color: var(--plum) }
-.journal-heading span, .place-visits-heading p { font-size: 14px; color: var(--muted) }
-.saved-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,325px),1fr)); gap: 18px }
-.panel, .journal-stats, .journal-timeline, .place-overview, .place-visits { background: var(--paper); border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 2px 10px #122c1506 }
-.saved-grid .result::after { display: none }
-.saved-grid .dock-place { padding: 18px 45px 18px 18px }
-.saved-grid .heart { top: 9px; right: 5px }
-.journal-grid { display: grid; grid-template-columns: 310px 1fr; gap: 22px; align-items: start }
-.journal-grid section, .place-visits { padding: 25px }
-.journal-grid h2, .place-visits h2 { font-size: 19px }
-.journal-stats { overflow: hidden; isolation: isolate }
-.journal-count { margin: -25px -25px 22px; padding: 25px; display: flex; gap: 9px; align-items: baseline; background: #321a38; color: white }
-.journal-count strong { font: bold 52px/1.1 Georgia; color: #e8ddfb }
-.journal-bar { display: grid; grid-template-columns: 50px 1fr 30px; align-items: center; gap: 10px; font-size: 14px; margin-top: 18px }
-.journal-bar div, .journal-bar i { background: #eef0e9; border-radius: 9px; height: 8px; display: block }
-.journal-bar strong { text-align: right }
 .empty-state { text-align: center; display: grid; justify-items: center; gap: 14px; padding: 55px 12px; color: var(--muted); font-size: 14px }
 .empty-state > svg { width: 36px; height: 36px; stroke-width: 1.5; color: var(--plum) }
-.timeline-row, .place-visit-row { display: flex; text-align: left; justify-content: flex-start; width: 100%; gap: 18px; padding: 18px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
-.timeline-row:hover, .place-visit-row:hover { color: var(--plum); background: var(--tint) }
-.timeline-row > span:not(.dish), .place-visit-copy { display: grid; flex: 1; min-width: 0; gap: 6px; font-size: 14px }
-.timeline-row time, .place-visit-copy time, .timeline-row small, .place-visit-copy small { font-size: 13px; color: var(--muted) }
-.timeline-row strong { font-size: 17px }
-.score { display: flex; align-items: center; font: bold 15px Arial; color: #98611d; gap: 5px }
-.score svg { fill: #fcbe47; stroke: none }
-.place-back { margin-bottom: 19px }
-.place-overview { display: grid; grid-template-columns: 1.1fr 1fr; overflow: hidden }
-.place-info { padding: clamp(24px,3vw,44px); min-width: 0 }
-.place-category { display: inline-block; padding: 4px 12px; background: var(--lavender); color: var(--plum); font-size: 14px; border-radius: 12px }
-.place-info h1 { font-size: clamp(26px,3vw,35px); margin: 10px 0 20px; overflow-wrap: anywhere }
-.place-metadata { display: grid; grid-template-columns: 76px 1fr; gap: 14px; margin-bottom: 32px; font-size: 14px; overflow-wrap: anywhere }
-.place-metadata dt, .place-share-status { color: var(--muted) }
-.place-metadata a { color: var(--plum); text-decoration: underline; text-underline-offset: 3px }
-.place-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap }
-.place-actions > * { padding-inline: 13px }
-.place-share-status, .place-share-text { margin-top: 12px }
-.place-map { position: relative; min-height: 285px; isolation: isolate }
-.place-map .map-stage { --gutter: 12px }
-.place-visits { margin-top: 22px }
-.place-visit-list { padding: 0; list-style: none }
-
 /* Dialogs and feedback */
 .toast, .storage-alert { display: flex; align-items: center; justify-content: center; gap: 10px; position: fixed; z-index: 12; top: calc(var(--header) + 60px); left: 50%; transform: translateX(-50%); padding: 10px 14px 10px 19px; background: #321a38; color: white; border-radius: 15px; box-shadow: var(--shadow); font-size: 14px; animation: rise .2s; width: max-content; max-width: 90% }
 .toast button { width: 26px; height: 26px }
@@ -285,21 +242,6 @@ svg { flex: none; width: 19px; height: 19px; stroke-width: 1.9 }
 .simulation-controls { grid-template-columns: minmax(0,1fr) auto }
 
 @media (max-width: 760px) {
-  .restaurant-intro { margin: 6px 0 12px }
-  .journal-layout, .place-layout { padding-bottom: calc(var(--header) + 30px) }
-  .journal-layout, .place-layout { padding-top: 18px }
-  .journal-heading h1 { font-size: 34px }
-  .journal-grid, .place-overview { grid-template-columns: minmax(0, 1fr); gap: 14px }
-  .place-info { padding: 18px }
-  .place-metadata { margin-bottom: 20px; gap: 9px }
-  .place-map { min-height: 220px }
-  .place-visits, .journal-grid section { padding: 17px }
-  .journal-count { margin: -17px -17px 15px; padding: 15px 18px }
-  .journal-count strong { font-size: 36px }
-  .journal-stats .empty-state { padding: 12px }
-  .timeline-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 9px }
-  .timeline-row time { grid-column: 1 / -1 }
-  .timeline-row .food-photo { width: 54px; height: 54px }
   .entry-form, .detail-content, .poster-detail { padding: 18px 15px; gap: 10px }
   .entry-form input, .entry-form select, .entry-form textarea { font-size: 16px }
   .entry-form .simulation select { font-size: 13px; padding: 4px }
@@ -310,13 +252,9 @@ svg { flex: none; width: 19px; height: 19px; stroke-width: 1.9 }
 @media (max-width: 365px) {
   .stars small { font-size: 11px }
   .stars button { width: 27px }
-  .place-actions > * { padding-inline: 6px }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::after, *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important }
 }
 .toast { pointer-events: none }
 .toast button { pointer-events: auto }
-.place-info .restaurant-intro { margin-top: 0 }
-.place-info h1 { margin: 5px 0 0; line-height: 1.24 }
-.timeline-row .dish, .place-visit-row .dish { width: 68px }
